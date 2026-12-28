@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - platform: windows
-            os: windows-latest
+            os: windows-2022
             artifact_name: presenton-electron-windows
             artifact_path: electron/dist/*.exe
           - platform: linux
