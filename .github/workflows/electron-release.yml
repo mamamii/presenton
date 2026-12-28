@@ -199,14 +199,14 @@ jobs:
           echo "Publishing release: ${RELEASE_TAG}"
 
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "Release ${RELEASE_TAG} already exists."
-            exit 1
+            echo "Release ${RELEASE_TAG} already exists; uploading assets."
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+          else
+            gh release create "${RELEASE_TAG}" \
+              release-assets/* \
+              --verify-tag \
+              --generate-notes \
+              --title "Presenton ${RELEASE_TAG}"
           fi
-
-          gh release create "${RELEASE_TAG}" \
-            release-assets/* \
-            --verify-tag \
-            --generate-notes \
-            --title "Presenton ${RELEASE_TAG}"
 
           echo "Release ${RELEASE_TAG} published successfully."
