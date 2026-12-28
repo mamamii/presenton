@@ -921,7 +921,8 @@ const config = {
     identity:
       macTarget === "mas" || macTarget === "mas-dev"
         ? null
-        : macDistributionIdentity,
+        : macDistributionIdentity ??
+          (shouldNotarizeDirectMacBuild ? undefined : null),
     notarize: isMasBuild || !shouldNotarizeDirectMacBuild ? false : true,
     sign: isMasBuild ? undefined : signDirectMacApp,
     icon: "build/icon.icns",
