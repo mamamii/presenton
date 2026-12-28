@@ -1,15 +1,22 @@
 name: Electron Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - 'v*'
+
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag (e.g. v1.0.4)'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: electron-release-${{ github.event.release.tag_name || github.run_id }}
+  group: electron-release-${{ github.event.inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -17,6 +24,7 @@ jobs:
     name: Build desktop installers (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
+
     strategy:
       fail-fast: false
       matrix:
@@ -25,20 +33,25 @@ jobs:
             os: windows-2022
             artifact_name: presenton-electron-windows
             artifact_path: electron/dist/*.exe
+
           - platform: linux
             os: ubuntu-22.04
             artifact_name: presenton-electron-linux
             artifact_path: |
               electron/dist/*.deb
               electron/dist/*.AppImage
-          #- platform: macos
-           # os: macos-latest
-            #artifact_name: presenton-electron-macos
-            #artifact_path: electron/dist/*.dmg
+
+          # macOS temporarily disabled
+          # - platform: macos
+          #   os: macos-latest
+          #   artifact_name: presenton-electron-macos
+          #   artifact_path: electron/dist/*.dmg
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -60,7 +73,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: servers/fastapi/uv.lock
 
-      # Match Docker: npm 10 misinterprets the frontend lockfile's range overrides.
+      # Match Docker: npm 10 misinterprets frontend lockfile overrides.
       - name: Install pinned npm
         run: npm install --global npm@11.16.0
 
@@ -77,12 +90,9 @@ jobs:
       - name: Build desktop installers
         working-directory: electron
         env:
-          # electron-builder otherwise attempts an implicit GitHub publish in CI.
           CI: "false"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          # macOS builds are unsigned, so notarization cannot run.
           PRESENTON_SKIP_NOTARIZATION: "1"
-          # Only build the NSIS installer (.exe); skip the unsigned APPX package.
           PRESENTON_WIN_TARGET: nsis
         run: npm run build:all
 
@@ -90,12 +100,31 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
+
           case "${{ matrix.platform }}" in
-            windows) files=(electron/dist/*.exe) ;;
-            linux) files=(electron/dist/*.deb electron/dist/*.AppImage) ;;
-            macos) files=(electron/dist/*.dmg) ;;
+            windows)
+              files=(electron/dist/*.exe)
+              ;;
+
+            linux)
+              deb=(electron/dist/*.deb)
+              appimage=(electron/dist/*.AppImage)
+
+              if [ ${#deb[@]} -eq 0 ] || [ ${#appimage[@]} -eq 0 ]; then
+                echo "Missing Linux installers." >&2
+                exit 1
+              fi
+
+              files=("${deb[@]}" "${appimage[@]}")
+              ;;
+
+            macos)
+              files=(electron/dist/*.dmg)
+              ;;
           esac
+
           ls -lh electron/dist
+
           if [ ${#files[@]} -eq 0 ]; then
             echo "No installers were produced for ${{ matrix.platform }}." >&2
             exit 1
@@ -108,17 +137,71 @@ jobs:
           path: ${{ matrix.artifact_path }}
           if-no-files-found: error
 
-      - name: Upload installers to release
-        if: github.event_name == 'release'
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: presenton-electron-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify release assets
+        shell: bash
+        run: |
+          shopt -s nullglob
+
+          exe=(release-assets/*.exe)
+          deb=(release-assets/*.deb)
+          appimage=(release-assets/*.AppImage)
+
+          echo "Checking release assets..."
+          ls -lh release-assets/
+
+          if [ ${#exe[@]} -eq 0 ]; then
+            echo "Windows installer (.exe) missing." >&2
+            exit 1
+          fi
+
+          if [ ${#deb[@]} -eq 0 ]; then
+            echo "Linux DEB installer missing." >&2
+            exit 1
+          fi
+
+          if [ ${#appimage[@]} -eq 0 ]; then
+            echo "Linux AppImage missing." >&2
+            exit 1
+          fi
+
+          echo "All required installers are ready."
+
+      - name: Publish GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          shopt -s nullglob
-          files=(electron/dist/*.exe electron/dist/*.deb electron/dist/*.AppImage electron/dist/*.dmg)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No installers to upload for ${{ matrix.platform }}." >&2
+          set -euo pipefail
+
+          echo "Publishing release: ${RELEASE_TAG}"
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} already exists."
             exit 1
           fi
-          gh release upload "${RELEASE_TAG}" "${files[@]}" --clobber
+
+          gh release create "${RELEASE_TAG}" \
+            release-assets/* \
+            --verify-tag \
+            --generate-notes \
+            --title "Presenton ${RELEASE_TAG}"
+
+          echo "Release ${RELEASE_TAG} published successfully."
