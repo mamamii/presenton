@@ -31,10 +31,10 @@ jobs:
             artifact_path: |
               electron/dist/*.deb
               electron/dist/*.AppImage
-          - platform: macos
-            os: macos-latest
-            artifact_name: presenton-electron-macos
-            artifact_path: electron/dist/*.dmg
+          #- platform: macos
+           # os: macos-latest
+            #artifact_name: presenton-electron-macos
+            #artifact_path: electron/dist/*.dmg
 
     steps:
       - name: Checkout source
