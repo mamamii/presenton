@@ -1,11 +1,29 @@
 # GitHub Actions workflows
 
+## Docker Release (`docker-release.yml`)
+
+Builds and pushes the multi-architecture (`linux/amd64`, `linux/arm64`) Docker
+image to the repository owner's GHCR namespace (`ghcr.io/<owner>/presenton`).
+
+- Manual run (`workflow_dispatch`): publishes the moving `dev` tag from the
+  selected branch (use `main`).
+- Release published: publishes a tag with the same name as the release tag.
+
+## Electron Release (`electron-release.yml`)
+
+Builds the desktop installers on Windows (`nsis` `.exe`), Ubuntu 22.04
+(`.deb`, `.AppImage`) and macOS (`.dmg`) with `npm run build:all`, then uploads
+them as workflow artifacts.
+
+- Release published: the installers are also attached to that GitHub Release.
+- Manual run (`workflow_dispatch`): builds and uploads artifacts only.
+
 ## CodeQL (`codeql.yml`)
 
 CodeQL scans Python, JavaScript/TypeScript, and GitHub Actions with the
-security-extended queries on pushes to `main` and the security fix branch,
-and on pull requests targeting `main`. Once present on the default branch,
-the workflow can also be started manually for a selected branch.
+security-extended queries on pushes to `main` and on pull requests targeting
+`main`. Once present on the default branch, the workflow can also be started
+manually for a selected branch.
 
 Each language uploads its analysis to code scanning and retains a SARIF
 artifact for 14 days. The scan does not build or publish the application.

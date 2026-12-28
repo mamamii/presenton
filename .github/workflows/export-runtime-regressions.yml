@@ -2,7 +2,7 @@ name: Export runtime regressions
 
 on:
   push:
-    branches: [main, fix/security-and-vulnerabilities]
+    branches: [main]
     paths:
       - scripts/**
       - package.json

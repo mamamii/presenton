@@ -13,6 +13,11 @@ const {
 const APP_ID = "com.presenton.presenton"
 const TEAM_ID = "S6W5C54KL6"
 const macTarget = process.env.PRESENTON_MAC_TARGET
+// Comma-separated electron-builder targets for Windows, e.g. PRESENTON_WIN_TARGET=nsis.
+const winTargets = (process.env.PRESENTON_WIN_TARGET || "nsis,appx")
+  .split(",")
+  .map((target) => target.trim())
+  .filter(Boolean)
 const isMasBuild = macTarget === "mas" || macTarget === "mas-dev"
 const isDirectMacBuild = !isMasBuild && (process.platform === "darwin" || !!macTarget)
 const requireDirectMacSigning = process.env.PRESENTON_REQUIRE_MAC_SIGNING === "1"
@@ -954,7 +959,7 @@ const config = {
     afterInstall: "build/after-install.tpl",
   },
   win: {
-    target: ["nsis", "appx"],
+    target: winTargets,
     icon: "build/icon.ico",
     artifactName: "Presenton-${version}.${ext}",
     executableName: "Presenton",

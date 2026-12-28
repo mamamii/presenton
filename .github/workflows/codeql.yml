@@ -2,7 +2,7 @@ name: CodeQL
 
 on:
   push:
-    branches: [main, fix/security-and-vulnerabilities]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

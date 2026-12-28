@@ -36,3 +36,6 @@ servers/fastapi/fastembed_cache/
 servers/fastapi/*.egg-info/
 pptxcollection/
 .impeccable
+
+# Playwright CLI debug dumps
+.playwright-cli/

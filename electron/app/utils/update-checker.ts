@@ -10,7 +10,7 @@ import { safeStderrWrite } from "./safe-console";
  */
 const VERSION_JSON_URL =
   process.env.UPDATE_SERVER_URL ||
-  "https://raw.githubusercontent.com/presenton/presenton/refs/heads/main/electron/version.json";
+  "https://raw.githubusercontent.com/mamamii/presenton/refs/heads/main/electron/version.json";
 
 const CURRENT_VERSION = app.getVersion();
 const WEBSITE_DOWNLOAD_URL = "https://presenton.ai/download";

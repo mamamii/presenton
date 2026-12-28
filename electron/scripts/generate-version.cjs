@@ -16,11 +16,14 @@ const version = pkg.version;
 
 const update = {
   version,
-  message: process.env.UPDATE_MESSAGE || existing.message || "",
+  message:
+    process.env.UPDATE_MESSAGE ||
+    existing.message ||
+    "Presenton Desktop（简体中文版）\n\n下载：https://github.com/mamamii/presenton/releases",
   downloads: {
-    linux: `https://github.com/presenton/presenton/releases/download/electron-v${version}/Presenton-${version}.deb`,
-    mac: `https://github.com/presenton/presenton/releases/download/electron-v${version}/Presenton-${version}.dmg`,
-    windows: `https://github.com/presenton/presenton/releases/download/electron-v${version}/Presenton-${version}.exe`,
+    linux: "https://github.com/mamamii/presenton/releases/latest",
+    mac: "https://github.com/mamamii/presenton/releases/latest",
+    windows: "https://github.com/mamamii/presenton/releases/latest",
   },
 };
 
