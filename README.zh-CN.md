@@ -32,7 +32,7 @@
 
 ## 🆕 本轮修订说明（简体中文本地化 + Windows 桌面预览版）
 
-本轮工作基于上游 `c048ae2d`（对应 `0.9.13-beta` 镜像），在分支 `feat/zh-cn-locale` 上完成，发布标签 `v0.9.13-beta-zh-win`。
+本轮工作基于上游 `c048ae2d`（对应 `0.9.13-beta` 镜像），先在分支 `feat/zh-cn-locale` 上完成，发布标签 `v0.9.13-beta-zh-win`；后续该分支已整体合并进默认分支 `main`（合并提交 `90d16d55`），因此**默认分支 `main` 即为简体中文版**，触发 Docker Release 时用默认分支即可，无需再手动挑选分支。
 
 ### 提交清单
 
@@ -101,7 +101,7 @@ docker run -it --name presenton -p 5001:80 \
 本地自行构建（不需要 ghcr）：
 
 ```bash
-git checkout feat/zh-cn-locale   # 含简体中文语言包
+git checkout main                # 含简体中文语言包（feat/zh-cn-locale 已合并进 main）
 docker build -t presenton-zh:0.9.13-beta .
 docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" presenton-zh:0.9.13-beta
 ```
@@ -116,7 +116,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 说明：
 
-- 用 `docker compose up production` 时默认走 `docker-compose.yml` 里的 `build:`，在 `feat/zh-cn-locale` 分支上检出即为中文版；想用现成镜像，把 `build:` 段换成 `image: ghcr.io/mamamii/presenton:v0.9.13-beta-zh-win`。
+- 用 `docker compose up production` 时默认走 `docker-compose.yml` 里的 `build:`，在 `main` 分支上检出即为中文版；想用现成镜像，把 `build:` 段换成 `image: ghcr.io/mamamii/presenton:v0.9.13-beta-zh-win`。
 - Web/Docker 下无需额外配置：next-intl 按 `Accept-Language` 协商语言，中文浏览器自动进入中文界面；`NEXT_LOCALE=zh` 的 Cookie 种子只在桌面端首次启动时写入。
 - 本文件中的 18 处 `docker run` 示例均已指向 `ghcr.io/mamamii/presenton:v0.9.13-beta-zh-win`；英文 `README.md` 保持上游原文未改。
 - `v0.9.13-beta-zh-win` 这个镜像标签要重新构建后才会出现：原发布标签指向的提交 `15589080` 中的 workflow 仍写死 `ghcr.io/presenton/presenton`，需要把标签移到含本次 CI 修改的提交后重新发布（或重新运行 Docker Release）；在那之前可先手动触发 `Docker Release`，产出 `ghcr.io/mamamii/presenton:dev`。
@@ -127,8 +127,8 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 方式一：GitHub Actions（推荐，产出 `linux/amd64` + `linux/arm64` 多架构镜像）
 
-1. 把分支推到 fork：`git push origin feat/zh-cn-locale`（先确认 `git log --oneline -3` 含 `5575ef93`、`814b5b01`、`0e7c3773`）。
-2. GitHub → **Actions** → **Docker Release** → **Run workflow** → Branch 选 `feat/zh-cn-locale` → Run workflow。
+1. 把改动推到 fork：`git push origin main`（先确认 `git log --oneline -3` 含 `5575ef93`、`814b5b01`、`0e7c3773`，或包含合并提交 `90d16d55`）。
+2. GitHub → **Actions** → **Docker Release** → **Run workflow** → `Use workflow from` 保持默认的 `Branch: main` → Run workflow。
 3. 完成后拉取 `ghcr.io/mamamii/presenton:dev`（`workflow_dispatch` 触发的标签固定为 `dev`；只有发布 Release 时才会用 Release 标签，如 `v0.9.13-beta-zh-win`）。
 4. 更新本地容器（`./app_data` 里的数据保留，旧 PPTX 需重新导出）：
 
@@ -141,7 +141,7 @@ docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" ghcr.io/mam
 方式二：在任意装有 Docker 的机器上从源码构建（不经过 ghcr）
 
 ```bash
-git fetch origin && git checkout feat/zh-cn-locale && git pull --ff-only
+git fetch origin && git checkout main && git pull --ff-only
 docker build -t presenton-zh:table-editable .
 docker rm -f presenton
 docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" presenton-zh:table-editable
@@ -164,7 +164,7 @@ docker exec -it presenton curl -sI "https://fonts.googleapis.com/css2?family=Rob
 
 NAS 一般不适合在本机现场构建（Next.js 构建 + FastEmbed 模型预热，耗时长、占内存，部分 NAS 的 Docker 界面也不支持 BuildKit 缓存挂载），推荐由 GitHub Actions 构建、NAS 只负责拉取：
 
-1. 先按上一节触发 **Docker Release**（分支选 `feat/zh-cn-locale`），产出 `ghcr.io/mamamii/presenton:dev`（同时含 `linux/amd64` 与 `linux/arm64`，x86 与 ARM NAS 都可用）。在 GitHub Actions 的 `Docker Release` 运行记录里确认最近一次运行是在分支 `feat/zh-cn-locale`、提交为 `2e6f764d`（或其后）且两个 job 均成功——本次修订包含提交 `2e6f764d`、`5575ef93`、`814b5b01`、`0e7c3773`；旧镜像（例如 2026-12-24 构建的 `dev`）不含这些改动。
+1. 先按上一节触发 **Docker Release**（`Use workflow from` 保持默认的 `main` 即可），产出 `ghcr.io/mamamii/presenton:dev`（同时含 `linux/amd64` 与 `linux/arm64`，x86 与 ARM NAS 都可用）。在 GitHub Actions 的 `Docker Release` 运行记录里确认最近一次运行是在分支 `main`、提交为 `90d16d55`（或其后）且两个 job 均成功——`main` 已包含 `feat/zh-cn-locale` 的全部中文与导出修订，以及上游 12-15~12-22 的修复；旧镜像（例如 2026-12-24 构建的 `dev`）不含这些改动。
 2. 在 NAS 上查看当前在用的镜像，并在**拉取新镜像之前**先给它在本地打一个备份标签（`docker tag` 只能作用于本地已存在的镜像，所以这里不能直接写 `ghcr.io/mamamii/presenton:dev`，除非你已经 pull 过）：
 
 ```bash
@@ -205,7 +205,7 @@ docker exec -it presenton curl -sI "https://fonts.googleapis.com/css2?family=Rob
 ```
 
    返回 `200` 才正常；家庭网络访问不了时给容器加代理（`-e HTTPS_PROXY=... -e HTTP_PROXY=...`），或改用内置的本地 `/vendor/fonts/...` 字体后重新导出。
-   - **若更新后界面变回英文、表格又变回图片**：说明拉到的 `dev` 是从 `main` 构建的——`main` 不含简体中文语言包和表格导出改写（`servers/nextjs/messages/zh.json`、`i18n/config.ts` 的 `zh` 项、`lib/smart-slide-export-html.ts` 都只在 `feat/zh-cn-locale` 上）。到 Actions 里看那次 `Docker Release` 运行的 Branch 是否为 `feat/zh-cn-locale`，不是就重新触发；拉完先在 NAS 上验证镜像内容再重建容器：
+   - **若更新后界面变回英文、表格又变回图片**：说明拉到的 `dev` 是从旧提交（或 `qts-0.9.13-beta-fix` 这类旧上游分支）构建的——`main` 现已包含简体中文语言包和表格导出改写（`servers/nextjs/messages/zh.json`、`i18n/config.ts` 的 `zh` 项、`lib/smart-slide-export-html.ts`）。到 Actions 里看那次 `Docker Release` 运行的 Branch 是否为 `main`、提交是否 ≥ `90d16d55`，不是就重新触发；拉完先在 NAS 上验证镜像内容再重建容器：
      ```bash
      docker run --rm --entrypoint sh ghcr.nju.edu.cn/mamamii/presenton:dev -c 'grep -rl "简体中文" /app/servers/nextjs/.next-build | head -n 2; grep -rl "\"tr\",\"colgroup\",\"col\"" /app/servers/nextjs/.next-build | head -n 2'
      ```
@@ -214,7 +214,7 @@ docker exec -it presenton curl -sI "https://fonts.googleapis.com/css2?family=Rob
 
 ### 后续修订：PPTX 表格导出为可编辑文本
 
-在 `feat/zh-cn-locale` 分支上继续修订（不随 `v0.9.13-beta-zh-win` 发布标签，需重新构建镜像/安装包后才生效）。
+在 `main` 分支上继续修订（`feat/zh-cn-locale` 已整体合并进 `main`，合并提交 `90d16d55`；改动不随 `v0.9.13-beta-zh-win` 发布标签，需重新构建镜像/安装包后才生效）。
 
 | 提交 | 说明 |
 | --- | --- |
