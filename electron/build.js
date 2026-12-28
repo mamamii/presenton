@@ -1027,4 +1027,4 @@ if (macTarget === "mas") {
   })
 }
 
-builder.build({ targets, config })
+builder.build({ targets, config, publish: "never" })
