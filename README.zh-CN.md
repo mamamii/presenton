@@ -121,11 +121,151 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 - 本文件中的 18 处 `docker run` 示例均已指向 `ghcr.io/mamamii/presenton:v0.9.13-beta-zh-win`；英文 `README.md` 保持上游原文未改。
 - `v0.9.13-beta-zh-win` 这个镜像标签要重新构建后才会出现：原发布标签指向的提交 `15589080` 中的 workflow 仍写死 `ghcr.io/presenton/presenton`，需要把标签移到含本次 CI 修改的提交后重新发布（或重新运行 Docker Release）；在那之前可先手动触发 `Docker Release`，产出 `ghcr.io/mamamii/presenton:dev`。
 
+#### 重新构建以包含最新修订
+
+镜像里的 Next.js 是 `Dockerfile` 的 `nextjs-builder` 阶段从源码现场构建的（`npm ci && npm run build`），本地 `.next` / `.next-build` 已被 `.dockerignore` 排除，所以**不需要、也无法**靠拷贝本地构建产物同步；只要让镜像基于含新提交的源码重新构建，改进就会自动进入镜像。
+
+方式一：GitHub Actions（推荐，产出 `linux/amd64` + `linux/arm64` 多架构镜像）
+
+1. 把分支推到 fork：`git push origin feat/zh-cn-locale`（先确认 `git log --oneline -3` 含 `5575ef93`、`814b5b01`、`0e7c3773`）。
+2. GitHub → **Actions** → **Docker Release** → **Run workflow** → Branch 选 `feat/zh-cn-locale` → Run workflow。
+3. 完成后拉取 `ghcr.io/mamamii/presenton:dev`（`workflow_dispatch` 触发的标签固定为 `dev`；只有发布 Release 时才会用 Release 标签，如 `v0.9.13-beta-zh-win`）。
+4. 更新本地容器（`./app_data` 里的数据保留，旧 PPTX 需重新导出）：
+
+```bash
+docker pull ghcr.io/mamamii/presenton:dev
+docker rm -f presenton
+docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+```
+
+方式二：在任意装有 Docker 的机器上从源码构建（不经过 ghcr）
+
+```bash
+git fetch origin && git checkout feat/zh-cn-locale && git pull --ff-only
+docker build -t presenton-zh:table-editable .
+docker rm -f presenton
+docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" presenton-zh:table-editable
+```
+
+`docker compose up production` 默认走 `docker-compose.yml` 里的 `build:`，同样会用当前检出的源码自动构建。
+
+验证镜像内导出是否生效：
+
+- 重启容器后重新导出那份 PPTX（旧文件不会自动更新），在 PowerPoint 里点一下表格文字，能直接编辑即为生效。
+- 若表格仍是图片，先确认容器能访问字体来源（演示文稿 `fonts` 字段为 Google Fonts 链接时）：
+
+```bash
+docker exec -it presenton curl -sI "https://fonts.googleapis.com/css2?family=Roboto&display=swap" | head -n 1
+```
+
+  返回 `200` 才会加载到字体；若被网络拦截，请给容器配置代理（`-e HTTPS_PROXY=... -e HTTP_PROXY=...`），或把字体换成内置的本地 `/vendor/fonts/...` 字体后重新导出。
+
+#### 在家用 NAS 上同步镜像
+
+NAS 一般不适合在本机现场构建（Next.js 构建 + FastEmbed 模型预热，耗时长、占内存，部分 NAS 的 Docker 界面也不支持 BuildKit 缓存挂载），推荐由 GitHub Actions 构建、NAS 只负责拉取：
+
+1. 先按上一节触发 **Docker Release**（分支选 `feat/zh-cn-locale`），产出 `ghcr.io/mamamii/presenton:dev`（同时含 `linux/amd64` 与 `linux/arm64`，x86 与 ARM NAS 都可用）。在 GitHub Actions 的 `Docker Release` 运行记录里确认最近一次运行是在分支 `feat/zh-cn-locale`、提交为 `2e6f764d`（或其后）且两个 job 均成功——本次修订包含提交 `2e6f764d`、`5575ef93`、`814b5b01`、`0e7c3773`；旧镜像（例如 2026-12-24 构建的 `dev`）不含这些改动。
+2. 在 NAS 上查看当前在用的镜像，并在**拉取新镜像之前**先给它在本地打一个备份标签（`docker tag` 只能作用于本地已存在的镜像，所以这里不能直接写 `ghcr.io/mamamii/presenton:dev`，除非你已经 pull 过）：
+
+```bash
+docker images | grep -i presenton                          # 看本地有哪些 presenton 镜像
+docker ps --format '{{.Names}}\t{{.Image}}' | grep -i presenton   # 看正在运行的容器用的是哪个镜像
+docker tag <上面看到的当前镜像:标签> presenton:backup-$(date +%Y%m%d)
+```
+
+3. 拉取新镜像并重建容器，**保留原来的 `/app_data` 挂载**（`fastapi.db`、已生成的演示文稿、导出文件、字体、模板都在里面，不会随容器重建丢失）：
+   - Compose（群晖 Container Manager 的「项目」、威联通 Container Station、Unraid Compose 插件、TrueNAS 均可用）：把 `docker-compose.yml` 里 `production` 服务的 `build:` 两行换成 `image: ghcr.io/mamamii/presenton:dev`；若 NAS 是 ARM 架构，另把 `platform:` 改为 `linux/arm64`（或删掉该行），然后：
+
+```bash
+docker pull ghcr.io/mamamii/presenton:dev
+docker compose pull production && docker compose up -d production
+```
+
+   - 纯网页操作：在「映像/Registry」里拉取 `ghcr.io/mamamii/presenton:dev`，编辑原容器把镜像标签改为该值（或删除容器后用原挂载路径、`5001:80` 端口、原环境变量重新创建）。
+   - 若 GHCR 包是私有的：先在 NAS 上 `docker login ghcr.io -u <用户名> -p <带 read:packages 权限的 PAT>`，或在 NAS 的镜像仓库/Registry 设置里填同样的账号密码。
+   - 国内网络拉取慢时可用南京大学镜像站（同一镜像、匿名可用）：`docker pull ghcr.nju.edu.cn/mamamii/presenton:dev`，之后 `docker tag ghcr.nju.edu.cn/mamamii/presenton:dev ghcr.io/mamamii/presenton:dev` 统一名字即可；镜像站可能缓存旧构建，用 `docker image inspect ... --format '{{.Created}}'` 核对时间。
+   - 拉完可核对新镜像的创建时间是否就是刚才 CI 的运行时间：`docker image inspect ghcr.io/mamamii/presenton:dev --format '{{.Created}}'`。
+   - 用 `docker run` 起的容器（非 Compose）：按旧容器自动生成新容器的启动参数，并保留旧容器便于回滚：
+
+```bash
+# 生成启动参数（只读，不做任何改动；docker inspect 的 .Name 带前导斜杠，用 slice 去掉）
+docker inspect presenton --format '{{range .Config.Env}}-e {{printf "%q" .}} {{end}}{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}-p {{if .HostIp}}{{.HostIp}}:{{end}}{{.HostPort}}:{{$p}} {{end}}{{end}}{{range .Mounts}}{{if eq .Type "bind"}}{{if .RW}}-v {{printf "%q" (printf "%s:%s" .Source .Destination)}} {{else}}-v {{printf "%q" (printf "%s:%s:ro" .Source .Destination)}} {{end}}{{else if eq .Type "volume"}}-v {{printf "%q" (printf "%s:%s" .Name .Destination)}} {{end}}{{end}}{{if and .HostConfig.RestartPolicy.Name (ne .HostConfig.RestartPolicy.Name "no")}}--restart {{.HostConfig.RestartPolicy.Name}} {{end}}--name {{slice .Name 1}}' > /tmp/presenton-args.txt
+
+docker stop presenton && docker rename presenton presenton-old
+# 必须用 eval：$(cat ...) 不会重新解析参数里的双引号，-v "/path:/app_data" 会被当成卷名而报 invalid characters
+eval "docker run -d $(cat /tmp/presenton-args.txt) ghcr.io/mamamii/presenton:dev"
+docker ps --filter name=presenton && docker logs --tail 40 presenton
+```
+
+   确认新容器正常后 `docker rm presenton-old`；出问题时 `docker rm -f presenton && docker rename presenton-old presenton && docker start presenton` 回滚。
+4. 验证：容器重启后**重新导出**那份 PPTX（旧文件不会更新），在 PowerPoint 里能直接编辑表格单元格文字即生效。若仍是图片，在 NAS 上检查容器能否访问 Google Fonts：
+
+```bash
+docker exec -it presenton curl -sI "https://fonts.googleapis.com/css2?family=Roboto&display=swap" | head -n 1
+```
+
+   返回 `200` 才正常；家庭网络访问不了时给容器加代理（`-e HTTPS_PROXY=... -e HTTP_PROXY=...`），或改用内置的本地 `/vendor/fonts/...` 字体后重新导出。
+   - **若更新后界面变回英文、表格又变回图片**：说明拉到的 `dev` 是从 `main` 构建的——`main` 不含简体中文语言包和表格导出改写（`servers/nextjs/messages/zh.json`、`i18n/config.ts` 的 `zh` 项、`lib/smart-slide-export-html.ts` 都只在 `feat/zh-cn-locale` 上）。到 Actions 里看那次 `Docker Release` 运行的 Branch 是否为 `feat/zh-cn-locale`，不是就重新触发；拉完先在 NAS 上验证镜像内容再重建容器：
+     ```bash
+     docker run --rm --entrypoint sh ghcr.nju.edu.cn/mamamii/presenton:dev -c 'grep -rl "简体中文" /app/servers/nextjs/.next-build | head -n 2; grep -rl "\"tr\",\"colgroup\",\"col\"" /app/servers/nextjs/.next-build | head -n 2'
+     ```
+     两条命令都应有 js 文件路径输出；若没有输出，就是构建分支不对（或镜像站缓存了旧构建，`docker image inspect ... --format '{{.Created}}'` 核对时间）。
+5. 回滚：把 Compose 的 `image:` 指回第 2 步 `docker tag` 留存的 `presenton:backup-YYYYMMDD` 后 `docker compose up -d production`。
+
+### 后续修订：PPTX 表格导出为可编辑文本
+
+在 `feat/zh-cn-locale` 分支上继续修订（不随 `v0.9.13-beta-zh-win` 发布标签，需重新构建镜像/安装包后才生效）。
+
+| 提交 | 说明 |
+| --- | --- |
+| `0e7c3773` checkpoint: before editable table export rewrite (includes table layout fix) | 改写前的回滚点（含表格布局修复），同时打了标签 `checkpoint/pre-editable-table-export` |
+| `814b5b01` feat(export): rewrite tables with colgroup widths and section styles into div table markup | 导出前把 `<table>` 改写为等价的 `<div>` 表格结构，列宽与分节样式一并迁移 |
+| `5575ef93` test(export): cover colgroup widths, section style merging and new bail-out cases | 新增 3 个用例 + 15 个「保持原样」拒绝场景 |
+
+**问题**：智能幻灯片（Smart Slide）里的 `<table>` 在导出的 PPTX 中是一整张位图，文字无法编辑。
+
+**原因**：`@presenton/export-core` 在导出时会强制低质量并把 `<table>` 元素整体截图；另外当字体不可用（`font.unavailable`）时，任何文字元素也会被逐个截图。
+
+**做法**：`servers/nextjs/lib/smart-slide-export-html.ts` 的 `normalizeSmartSlideHtmlForExport()` 在导出页渲染前把满足条件的 `<table>` 改写成语义等价的 `<div>` 表格（`display:table` / `table-row` / `table-cell`）。`<colgroup>`/`<col>` 的列宽会下传到对应单元格（单元格自带 `width` / `w-*` 时以单元格为准）；`<thead>`/`<tbody>`/`<tfoot>` 上的 `class`/`style`/`align`/`bgcolor`/`valign` 合并到行与单元格。凡是无法确定语义的情况（`colspan`/`rowspan`、嵌套表格、`divide-*` 等依赖表格子选择器的工具类、列数不一致、未知属性、`colgroup` 带属性或出现在行之后等）一律放弃改写，保持旧行为。
+
+**结果**：每个单元格的文字成为 PPTX 中的原生文本形状（`<p:sp>` + `<a:t>`），可直接改字、改字体、改颜色。**注意**：它是一组原生形状（每行一个底色矩形 + 每格一个文本框），**不是** PowerPoint 原生表格对象，因此没有合并单元格/行列自动重排能力。
+
+**字体前提**：导出页必须能加载演示文稿 `fonts` 字段里声明的字体——仓库自带的 Roboto/Anton 等通过 `/vendor/fonts/...` 本地提供，Google Fonts 则通过 `fonts.googleapis.com` 加载。若字体加载失败，export-core 会把文字（包括每个单元格）单独截图，导出结果看起来仍是图片；这属于 export-core 的既有行为，与表格改写无关。Docker 容器内导出时同样需要能访问这些字体来源。
+
+**验证**：
+
+- `cd servers/nextjs && node --test tests/smart-slide-export-html.test.mjs` → 11/11 通过（注意该测试依赖当前目录下的 `tsconfig.json` 与 `lib/`，必须在 `servers/nextjs` 下运行）。
+- 在 Chromium 中用项目实际构建的 CSS + Tailwind 运行时对比改写前后的表格：容器与行的矩形完全一致，25 个单元格的计算样式（`text-align`/`font-weight`/`color`/`background`/`padding`/`font-size`/`vertical-align`/`border-bottom`）0 处差异。
+- 整页导出（含 Roboto/Anton 字体）后检查 `ppt/slides/slide1.xml`：25 个单元格全部为 `<p:sp>` + `<a:t>`，不再出现 `Presenton Native Image N`。
+
+**回滚**：`git checkout checkpoint/pre-editable-table-export`，或 `git revert 5575ef93 814b5b01`（桌面端回滚后还需从备份目录 `E:\presenton-checkpoints\nextjs-pre-editable-table-export` 恢复 `electron/resources/nextjs` 与 `electron/dist/win-unpacked/resources/app.asar.unpacked/resources/nextjs` 并重新构建）。
+
+**同步到 Docker 镜像**：`Dockerfile` 的 `nextjs-builder` 阶段直接从源码执行 `npm ci && npm run build`（`.dockerignore` 已排除本地的 `.next`/`.next-build`），因此只要镜像基于包含上述提交的源码重新构建，改进就会自动进入镜像，无需手动拷贝构建产物。具体步骤见上方「Docker 镜像（简体中文版）→ 重新构建以包含最新修订」。
+
+### 后续修订：导出文件名保留中文标题
+
+**问题**：中文标题的演示文稿导出后，下载的文件名变成 `-_f19ce633-....pptx` 这类「横线 + UUID」的名字，界面里设定的标题丢失。
+
+**原因**：两层原因叠加——
+
+1. 导出运行时 `@presenton/export-core`（`presentation-export/node_modules/@presenton/export-core/dist/index.js`）自带的 `sanitizeFilename` 只保留 `[a-zA-Z0-9-]`，中文标题被清空后只剩分隔符，于是保存为 `-_<uuid>.pptx`。
+2. 浏览器下载时，服务端响应头 `Content-Disposition` 的优先级高于 `<a download="...">` 属性，而 `/api/export-presentation/file` 之前用的就是导出运行时落盘的文件名，所以前端 `buildSafeExportFileName()` 算好的中文名被覆盖了。
+
+**做法**：
+
+- `servers/nextjs/app/api/export-presentation/route.ts`：导出完成后，在返回的下载地址上附带 `download` 查询参数（由 `buildSafeExportFileName(title, format)` 生成，例如 `季度报告-Q1.pptx`）。
+- `servers/nextjs/app/api/export-presentation/file/route.ts`：读取 `download` 参数并做校验（长度 ≤ 120、禁止 `/`、`\`、控制字符与 `.`/`..`、扩展名必须是 `.pdf`/`.pptx`），合法时用作 `Content-Disposition` 的文件名（`filename*` 按 RFC 5987 编码），否则回退到落盘文件名。存储路径与权限校验逻辑不变。
+- `servers/nextjs/tests/export-download-name.test.mjs`：新增 4 个用例，覆盖中文标题、ASCII 标题、非法 `download` 参数回退以及路径校验不受影响。
+
+**验证**：`cd servers/nextjs && node --test tests/export-download-name.test.mjs tests/export-file-name.test.mjs` → 9/9 通过。
+
 ### 已知问题
 
 - 页面 `<head>` 的 title/description 等 metadata 仍为英文（不影响界面显示）。
 - 自动更新通道仍指向官方 `presenton/presenton` 仓库。
 - 桌面端未包含对外 REST API / MCP 服务（与上游一致，`PRESENTON_ELECTRON=true` 时关闭）。
+- 表格导出的是一组原生形状而非 PowerPoint 原生表格对象：单元格文字可编辑，但不能像表格那样自动重排/合并单元格；`colspan`/`rowspan`、嵌套表格等复杂表格仍会保持旧的截图行为。
+- 导出页字体加载失败时（例如容器无法访问 `fonts.googleapis.com`），文字会被 export-core 逐个截成图片；此时请检查网络/代理或改用内置本地字体。
 
 ---
 
