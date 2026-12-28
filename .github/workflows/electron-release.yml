@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing release tag (e.g. v1.0.4)'
-        required: true
+        description: 'Existing release tag (e.g. v1.0.4); leave empty to build the selected branch'
+        required: false
         type: string
 
 permissions:
@@ -48,10 +48,23 @@ jobs:
           #   artifact_path: electron/dist/*.dmg
 
     steps:
+      - name: Validate release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! gh api "/repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release tag '${RELEASE_TAG}' does not exist in this repository." >&2
+            exit 1
+          fi
+
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -140,6 +153,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: build
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
