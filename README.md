@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/presenton/presenton/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat" alt="Apache2.0" /></a>
   <a href="https://github.com/presenton/presenton"><img src="https://img.shields.io/github/stars/presenton/presenton?style=flat" alt="Stars" /></a>
-  <a href="https://presenton.ai/"><img src="https://img.shields.io/badge/Platform-Docker%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat" alt="Platform" /></a>
+  <a href="https://presenton.ai/"><img src="https://img.shields.io/badge/Platform-Docker%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat" alt="Platform" /></a>
 </p>
 
 <p align="center">
@@ -24,9 +24,43 @@
 
 # 开源 AI 演示文稿生成器与 API（Gamma、Canva、Beautiful AI、Decktopus、Presentations AI 的开源替代）
 
-> **本仓库是 [presenton/presenton](https://github.com/presenton/presenton) 的 fork**：在官方 `0.9.13-beta` 基础上提供 **简体中文界面** 与导出修复，并支持在 Windows / macOS / Linux 上打包桌面应用。
+> **本仓库是 [presenton/presenton](https://github.com/presenton/presenton) 的 fork**：在官方 `0.9.13-beta` 基础上提供 **简体中文界面** 与导出修复，并支持在 Windows / Linux 上打包桌面应用。
 > 唯一分支：`main` · Docker 镜像：`ghcr.io/mamamii/presenton:dev` · 桌面安装包见 [Releases](https://github.com/mamamii/presenton/releases)
 > 本版本为非官方社区维护版本，与原项目开发团队无隶属关系，详见文末[免责声明](#免责声明)。
+
+## 目录
+
+- [关于本 fork](#关于本-fork)
+  - [快速开始](#快速开始)
+  - [修订要点](#修订要点)
+  - [构建与发布](#构建与发布)
+  - [已知问题](#已知问题)
+- [为什么选择 Presenton](#-为什么选择-presenton)
+- [功能特性](#-功能特性)
+- [内置的 PowerPoint AI 演示模板](#-内置的-powerpoint-ai-演示模板)
+- [Presenton 桌面版](#-presenton-桌面版)
+  - [支持的平台](#支持的平台)
+- [Presenton Cloud](#-presenton-cloud)
+- [Presenton Enterprise](#-presenton-enterprise)
+- [运行 Presenton](#-运行-presenton)
+  - [方式一：Electron（桌面应用）](#方式一electron桌面应用)
+  - [方式二：Docker](#方式二docker)
+  - [部署到云服务商](#部署到云服务商)
+- [部署配置](#-部署配置)
+  - [离线（air-gapped）部署](#离线air-gapped部署)
+  - [LLM 与 API Key](#llm-与-api-key)
+  - [Ollama](#ollama)
+  - [演示记忆（Mem0 OSS）](#演示记忆mem0-oss)
+  - [文档解析（LiteParse）](#文档解析liteparse)
+  - [数据库](#数据库)
+  - [图像生成](#图像生成)
+  - [遥测](#遥测)
+  - [多用户认证](#多用户认证)
+  - [API 与 MCP 认证](#api-与-mcp-认证)
+  - [按服务商给出的 docker run 示例](#按服务商给出的-docker-run-示例)
+- [通过 API 生成演示文稿](#-通过-api-生成演示文稿)
+- [路线图](#-路线图)
+- [免责声明](#免责声明)
 
 ---
 
@@ -36,7 +70,15 @@
 
 - **分支**：只保留 `main`（早期开发分支已合并并删除）。
 - **Docker 镜像**：`ghcr.io/mamamii/presenton:dev`（`linux/amd64` + `linux/arm64`）；发布 Release 时同时推送与 Release 标签同名的镜像标签。
-- **桌面安装包**：Windows `.exe`（NSIS）、Linux `.deb` / `.AppImage`、macOS `.dmg`，由 GitHub Actions 构建并作为 Release 附件发布，见 [Releases](https://github.com/mamamii/presenton/releases)。
+- **桌面安装包**：Windows `.exe`（NSIS）、Linux `.deb` / `.AppImage`，由 GitHub Actions 构建并作为 Release 附件发布，见 [Releases](https://github.com/mamamii/presenton/releases)。
+
+### 快速开始
+
+```bash
+docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+```
+
+启动后在浏览器打开 <http://localhost:5001> 即可使用。其他运行方式见[运行 Presenton](#-运行-presenton)，桌面安装包见 [Releases](https://github.com/mamamii/presenton/releases)。
 
 ### 修订要点
 
@@ -50,19 +92,23 @@
 
 ### 构建与发布
 
-**Docker 镜像**（`linux/amd64` + `linux/arm64`，`.github/workflows/docker-release.yml`）
+#### Docker 镜像
+
+`linux/amd64` + `linux/arm64`，工作流 `.github/workflows/docker-release.yml`。
 
 - 发布 Release：在 GitHub 创建并发布 Release（目标分支选 `main`），工作流自动推送 `ghcr.io/mamamii/presenton:<release-tag>`。
 - 手动构建最新 `dev`：GitHub → **Actions** → **Docker Release** → **Run workflow**（分支保持 `main`）→ 产出 `ghcr.io/mamamii/presenton:dev`。
 - 本地构建：`docker build -t presenton-zh:local .`。`Dockerfile` 的 `nextjs-builder` 阶段会现场执行 `npm ci && npm run build`，不依赖本地构建产物。
 
-**桌面安装包**（`.github/workflows/electron-release.yml`）
+#### 桌面安装包
 
-- 推送 `main` 即自动发布：工作流取当前最新 `vX.Y.Z` tag 的下一个补丁号（例如 `v1.0.14` → `v1.0.15`），在 Windows 与 Ubuntu 22.04 上执行 `npm run build:all`，然后创建该 tag 的 Release 并上传 `.exe` / `.deb` / `.AppImage`（macOS 暂未启用）。
+工作流 `.github/workflows/electron-release.yml`。
+
+- 推送 `main` 即自动发布：工作流取当前最新 `vX.Y.Z` tag 的下一个补丁号（例如 `v1.0.14` → `v1.0.15`），在 Windows 与 Ubuntu 22.04 上执行 `npm run build:all`，然后创建该 tag 的 Release 并上传 `.exe` / `.deb` / `.AppImage`。
 - 手动推送 `v*` tag 时按该 tag 构建并发布；Actions 中 **Run workflow** 可填已有 tag 重跑，留空同样自动递增补丁号。
 - 若同一提交已有指向它的 `vX.Y.Z` tag，则复用该 tag 重新上传附件，重跑不会多占一个 tag 号。
 - 自动发布的 Release 由 `GITHUB_TOKEN` 创建，不会触发 `Docker Release`；需要 `ghcr.io/mamamii/presenton:dev` 时在 Actions 手动运行 **Docker Release**。
-- 产物未做代码签名：Windows SmartScreen 会提示「未知发布者」，选择「更多信息 → 仍要运行」；macOS 首次打开需在「系统设置 → 隐私与安全性」中允许。
+- 产物未做代码签名：Windows SmartScreen 会提示「未知发布者」，选择「更多信息 → 仍要运行」。
 - 本地构建：`cd electron && npm run setup:env && npm run build:all`，产物位于 `electron/dist/`。
 
 ### 已知问题
@@ -73,18 +119,18 @@
 
 ---
 
+## ✨ 为什么选择 Presenton
+
 发现 Presenton 能做什么：从 AI 驱动的演示文稿生成，到编辑、导出，以及灵活多样的模型服务商。
 
 [▶ 观看 Presenton 演示](https://github.com/user-attachments/assets/93e541dc-8487-4dcf-a9a0-95ad5ca94453)
-
-### ✨ 为什么选择 Presenton
 
 无 SaaS 锁定 · 无强制订阅 · 完全掌控模型与数据
 
 Presenton 有什么不同？
 
 - 通过 [Docker 镜像](https://docs.presenton.ai/v3/get-started/quickstart) 在 Web 上**完全自托管**
-- 或下载[桌面应用](https://presenton.ai/download)（Mac、Windows、Linux）
+- 或从 [Releases](https://github.com/mamamii/presenton/releases) 下载桌面安装包（Windows、Linux）
 - 支持 Ollama、LM Studio、OpenAI、Gemini、Vertex AI、Azure OpenAI、Amazon Bedrock、Fireworks、Together AI、Anthropic，以及任何 OpenAI 兼容的服务商
 - 自带 AI 演示文稿生成 API
 - 完全开源（Apache 2.0）
@@ -98,9 +144,9 @@ Presenton 有什么不同？
   <img src="./readme_assets/images/banner_bg.gif" alt="Presenton" />
 </p>
 
-#
+---
 
-### 🎛 功能特性
+## 🎛 功能特性
 
 用一段提示词、上传的文档，或你自己的 PowerPoint 设计稿来创建演示文稿。挑选内置模板、填入你惯用的 AI 服务商与 API Key，用拖拽式编辑器手工打磨，最后导出可完整编辑的演示文稿。
 
@@ -116,9 +162,30 @@ Presenton 有什么不同？
   <img src="./readme_assets/images/chatgpt-2-1.png" alt="使用现有 ChatGPT 订阅创建演示文稿：安全私密、即开即用、无需 API Key" />
 </p>
 
-#
+Presenton 让你完全掌控自己的 AI 演示工作流：自选模型、自定义体验、数据保持私密。
 
-### 🎨 内置的 PowerPoint AI 演示模板
+- **自定义模板与主题** — 用 HTML 和 Tailwind CSS 创建无限量的演示设计
+- **AI 模板生成** — 从已有的 PowerPoint 文档生成演示模板
+- **灵活的生成方式** — 用提示词或上传的文档构建演示文稿
+- **导出即用** — 保存为 PowerPoint（PPTX）与 PDF，排版专业
+- **内置 MCP 服务** — 通过 Model Context Protocol 生成演示文稿
+- **自带 API Key** — 使用你自己的 OpenAI、Google Gemini、Vertex AI、Azure OpenAI、Anthropic Claude 或任何兼容服务商的 Key，用多少付多少，没有隐藏费用与订阅
+- **集成 Ollama** — 本地运行开源模型，隐私无忧
+- **兼容 OpenAI API** — 可连接任意 OpenAI 兼容端点并使用你自己的模型
+- **多服务商支持** — 文本与图像生成服务商可自由混搭
+- **多样的图像生成** — 可选 GPT Image 2、Gemini Flash、Pexels 或 Pixabay
+- **丰富的媒体支持** — 图标、图表与自定义图形，做出专业的演示
+- **本地运行** — 所有处理都在你的设备上完成，不依赖云端
+- **API 部署** — 作为你自己的 API 服务托管给团队使用
+- **多用户工作区** — 每个用户拥有独立工作区，可在内置管理后台管理账号
+- **完全开源** — Apache 2.0 许可，可查看、修改并参与贡献
+- **Docker 就绪** — 一条命令部署，本地模型可用 GPU 加速
+- **Electron 桌面应用** — 在 Windows、Linux 上以原生桌面应用运行（无需浏览器）
+- **使用 ChatGPT 账号登录** — 用免费或付费的 ChatGPT 账号登录即可开始生成，无需另外申请 API Key
+
+---
+
+## 🎨 内置的 PowerPoint AI 演示模板
 
 浏览内置的 AI 演示模板，覆盖融资路演、商业报告、高管汇报、教学课件等场景。预览每一页可编辑的版式，选定风格，再用 Presenton 从提示词或文档生成可完整编辑的 PowerPoint（`.pptx`）或 PDF 演示文稿。
 
@@ -204,52 +271,109 @@ Presenton 有什么不同？
   <a href="https://presenton.ai/custom-template"><strong>从你的 PPTX 生成 AI 可用的 PowerPoint 模板 →</strong></a>
 </p>
 
-#
+---
 
-### 💻 Presenton 桌面版
+## 💻 Presenton 桌面版
 
 用你自己的模型服务商（BYOK）创建 AI 演示文稿，或把一切都在本机运行，完全掌控数据隐私。
 
 <p align="center">
-  <a href="https://presenton.ai/download">
+  <a href="https://github.com/mamamii/presenton/releases">
     <img src="./readme_assets/images/banner.png" alt="桌面版下载" />
   </a>
 </p>
 
-**支持的平台**
+### 支持的平台
 
-<table>
-<tr>
-<th align="left">平台</th>
-<th align="left">架构</th>
-<th align="left">安装包</th>
-<th align="left">下载</th>
-</tr>
+| 平台 | 架构 | 安装包 | 下载 |
+| --- | --- | --- | --- |
+| **Windows** | x64 | `.exe` | [下载最新安装包 ↗](https://github.com/mamamii/presenton/releases) |
+| **Linux** | x64 | `.deb` / `.AppImage` | [下载 ↗](https://github.com/mamamii/presenton/releases) |
 
-<tr>
-<td><b>macOS</b></td>
-<td>Apple Silicon / Intel</td>
-<td><code>.dmg</code></td>
-<td><a href="https://github.com/mamamii/presenton/releases">下载 ↗</a></td>
-</tr>
+> 桌面版目前仅发布 Windows 与 Linux 安装包，macOS 版本未构建。也可以改用下方的 Docker 方式或[云端服务](#-presenton-cloud)。
 
-<tr>
-<td><b>Windows</b></td>
-<td>x64</td>
-<td><code>.exe</code></td>
-<td><a href="https://github.com/mamamii/presenton/releases">下载最新安装包 ↗</a></td>
-</tr>
+---
 
-<tr>
-<td><b>Linux</b></td>
-<td>x64</td>
-<td> <code>.deb</code></td>
-<td><a href="https://github.com/mamamii/presenton/releases">下载 ↗</a></td>
-</tr>
+## ☁ Presenton Cloud
 
-</table>
+直接在浏览器中运行 Presenton——无需安装、无需配置，随时随地开始创建演示文稿。
 
-**部署到云服务商**
+<p align="center">
+  <a href="https://presenton.ai">
+    <img src="./readme_assets/images/cloud-banner.png" alt="Presenton Cloud" />
+  </a>
+</p>
+
+---
+
+## 🏢 Presenton Enterprise
+
+用版本化的 Helm Chart 在 Kubernetes 上部署与管理整个组织的 Presenton，提供详细的审计日志与集中式管理控制台。企业级认证支持 SSO，并通过 OAuth、OIDC 与 SCIM 自动完成用户开通。
+
+<p align="center">
+  <a href="https://presenton.ai/enterprise">
+    <img src="./readme_assets/images/readme_Enterprise.png" alt="Presenton Enterprise 特性：Helm Chart 部署、审计日志、集中管理、企业 SSO 与用户开通" />
+  </a>
+</p>
+
+---
+
+## ⚡ 运行 Presenton
+
+Presenton 有两种运行方式：用 **Docker** 一条命令跑起来，无需在本地安装开发环境；或者用 **Electron 桌面应用**获得原生应用体验（适合开发或离线使用）。
+
+### 方式一：Electron（桌面应用）
+
+把 Presenton 作为原生桌面应用运行。LLM 与图像服务商（API Key 等）可在应用内配置。随应用打包的后端同样适用 Docker 中的那些环境变量。
+
+**前置条件：**Node.js（LTS）、npm、Python 3.11，以及 [uv](https://docs.astral.sh/uv/)（用于 `servers/fastapi` 中共享的 FastAPI 后端）。
+
+1. 首次初始化：
+
+   ```bash
+   cd electron
+   npm run setup:env
+   ```
+
+   该命令会安装 Node 依赖、在 FastAPI 服务中执行 `uv sync`，并安装 Next.js 依赖。
+
+2. 以开发模式运行：
+
+   ```bash
+   npm run dev
+   ```
+
+   该命令会编译 TypeScript 并启动 Electron，后端与界面都在桌面窗口内本地运行。
+
+3. 构建可分发包（可选）：生成 Windows 或 Linux 的安装程序。
+
+   ```bash
+   npm run build:all
+   ```
+
+   输出文件写入 `electron/dist`（或你在 `electron-builder` 配置中指定的位置）。
+
+### 方式二：Docker
+
+1. 启动 Presenton：
+
+   Linux / macOS 主机（Bash/Zsh）：
+
+   ```bash
+   docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+   ```
+
+   Windows 主机（PowerShell）：
+
+   ```bash
+   docker run -it --name presenton -p 5001:80 -v "${PWD}\app_data:/app_data" ghcr.io/mamamii/presenton:dev
+   ```
+
+2. 打开 Presenton：在任意浏览器中访问 <http://localhost:5001> 即可使用。
+
+   > **提示：** 把 `5001` 换成任意端口即可让 Presenton 运行在其他端口上。使用 Docker Compose 时，可设置 `PRESENTON_HTTP_HOST_PORT`，例如 `PRESENTON_HTTP_HOST_PORT=8080 docker compose up production`。
+
+### 部署到云服务商
 
 <div style="display:flex; gap:12px; align-items:center;">
   <a href="https://railway.com/deploy/presenton-ai-presentations">
@@ -268,128 +392,15 @@ Presenton 有什么不同？
   </a>
 </div>
 
-#
+---
 
-Presenton 让你完全掌控自己的 AI 演示工作流：自选模型、自定义体验、数据保持私密。
-
-- **自定义模板与主题** — 用 HTML 和 Tailwind CSS 创建无限量的演示设计
-- **AI 模板生成** — 从已有的 PowerPoint 文档生成演示模板
-- **灵活的生成方式** — 用提示词或上传的文档构建演示文稿
-- **导出即用** — 保存为 PowerPoint（PPTX）与 PDF，排版专业
-- **内置 MCP 服务** — 通过 Model Context Protocol 生成演示文稿
-- **自带 API Key** — 使用你自己的 OpenAI、Google Gemini、Vertex AI、Azure OpenAI、Anthropic Claude 或任何兼容服务商的 Key，用多少付多少，没有隐藏费用与订阅
-- **集成 Ollama** — 本地运行开源模型，隐私无忧
-- **兼容 OpenAI API** — 可连接任意 OpenAI 兼容端点并使用你自己的模型
-- **多服务商支持** — 文本与图像生成服务商可自由混搭
-- **多样的图像生成** — 可选 GPT Image 2、Gemini Flash、Pexels 或 Pixabay
-- **丰富的媒体支持** — 图标、图表与自定义图形，做出专业的演示
-- **本地运行** — 所有处理都在你的设备上完成，不依赖云端
-- **API 部署** — 作为你自己的 API 服务托管给团队使用
-- **多用户工作区** — 每个用户拥有独立工作区，可在内置管理后台管理账号
-- **完全开源** — Apache 2.0 许可，可查看、修改并参与贡献
-- **Docker 就绪** — 一条命令部署，本地模型可用 GPU 加速
-- **Electron 桌面应用** — 在 Windows、macOS、Linux 上以原生桌面应用运行（无需浏览器）
-- **使用 ChatGPT 账号登录** — 用免费或付费的 ChatGPT 账号登录即可开始生成，无需另外申请 API Key
-
-#
-
-### ☁️ Presenton Cloud
-
-直接在浏览器中运行 Presenton——无需安装、无需配置，随时随地开始创建演示文稿。
-
-<p align="center">
-  <a href="https://presenton.ai">
-    <img src="./readme_assets/images/cloud-banner.png" alt="Presenton Cloud" />
-  </a>
-</p>
-
-#
-
-### 🏢 Presenton Enterprise
-
-用版本化的 Helm Chart 在 Kubernetes 上部署与管理整个组织的 Presenton，提供详细的审计日志与集中式管理控制台。企业级认证支持 SSO，并通过 OAuth、OIDC 与 SCIM 自动完成用户开通。
-
-<p align="center">
-  <a href="https://presenton.ai/enterprise">
-    <img src="./readme_assets/images/readme_Enterprise.png" alt="Presenton Enterprise 特性：Helm Chart 部署、审计日志、集中管理、企业 SSO 与用户开通" />
-  </a>
-</p>
-
-#
-
-### ⚡ 运行 Presenton
-
-  <p>
-    Presenton 有两种运行方式：用 <strong>Docker</strong> 一条命令跑起来，无需在本地安装开发环境；或者用 <strong>Electron 桌面应用</strong>获得原生应用体验（适合开发或离线使用）。
-  </p>
-
-**方式一：Electron（桌面应用）**
-
-   <p>
-    把 Presenton 作为原生桌面应用运行。LLM 与图像服务商（API Key 等）可在应用内配置。随应用打包的后端同样适用 Docker 中的那些环境变量。
-  </p>
-
-  <p>
-    <strong>前置条件：</strong>Node.js（LTS）、npm、Python 3.11，以及
-    <a href="https://docs.astral.sh/uv/">uv</a>
-    （用于 <code>servers/fastapi</code> 中共享的 FastAPI 后端）。
-  </p>
-
-- 首次初始化
-  <pre><code class="language-bash">cd electron
-  npm run setup:env</code></pre>
-
-  该命令会安装 Node 依赖、在 FastAPI 服务中执行 <code>uv sync</code>，并安装 Next.js 依赖。
-
-- 以开发模式运行
-  <pre><code class="language-bash">npm run dev</code></pre>
-  <p>
-  该命令会编译 TypeScript 并启动 Electron，后端与界面都在桌面窗口内本地运行。
-  </p>
-
-- 构建可分发包（可选）
-  生成 Windows、macOS 或 Linux 的安装程序：
-  <pre><code class="language-bash">npm run build:all</code></pre>
-  <p>
-  输出文件写入 <code>electron/dist</code>（或你在 <code>electron-builder</code> 配置中指定的位置）。
-  </p>
-  <p>
-  如需在 Mac App Store 之外发布 macOS DMG，请先按
-  <code>docs/macos/dev/direct-distribution.md</code> 完成一次性的 Developer ID 与公证配置，然后在 <code>electron/</code> 目录下执行
-  <code>APPLE_KEYCHAIN_PROFILE="presenton-notary" npm run build:all:mac:signed</code>。
-  </p>
-
-**方式二：Docker**
-
-- 启动 Presenton
-  Linux/MacOS（Bash/Zsh）：
-  <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
-
-  Windows（PowerShell）：
-  <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -v "${PWD}\app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
-
-- 打开 Presenton
-  <p>
-  在任意浏览器中访问 <a href="http://localhost:5001">http://localhost:5001</a> 即可使用。
-  </p>
-
-  <blockquote>
-  <p>
-    <strong>提示：</strong>把 <code>5001</code> 换成任意端口即可让 Presenton 运行在其他端口上。使用 Docker Compose 时，可设置
-    <code>PRESENTON_HTTP_HOST_PORT</code>，例如
-    <code>PRESENTON_HTTP_HOST_PORT=8080 docker compose up production</code>。
-  </p>
-  </blockquote>
-
-#
-
-### ⚙️ 部署配置
+## ⚙ 部署配置
 
 下表与本仓库 **`docker-compose.yml`** 中转发的环境变量一致（`production`、`production-gpu`、`development`、`development-gpu`）。把取值写进 compose 文件同目录的 `.env`，或在 `docker compose up` 前导出它们。Electron 应用的后端在 Docker 之外运行时也能读取同名变量。
 
 代码中还存在其他可选变量（例如高级 Mem0 路径、LiteParse 运行器，以及 Next.js 与 FastAPI 不同源时的 `FAST_API_INTERNAL_URL`），它们**没有**接入 `docker-compose.yml`。支持的变量名可在 `servers/fastapi/utils/get_env.py` 与 `servers/nextjs/` 下的服务端工具函数中查到。
 
-#### 离线（air-gapped）部署
+### 离线（air-gapped）部署
 
 Community 图库默认开启，会从 Presenton 社区服务读取演示设计。离线部署必须关闭它：
 
@@ -399,7 +410,7 @@ PRESENTON_COMMUNITY_ENABLED=false
 
 使用 Docker Compose 时，请在启动前把该值加入 `docker-compose.yml` 同目录的 `.env`；使用 `docker run` 时传入 `-e PRESENTON_COMMUNITY_ENABLED=false`。这样会从界面中移除 Community，并阻止后端发送社区图库与设计参考请求。
 
-#### LLM 与 API Key
+### LLM 与 API Key
 
 服务商设置按账号角色管理：管理员可以查看和修改共享 Key，普通用户只能拿到脱敏后的运行时配置。旧的 `CAN_CHANGE_KEYS` 变量已被忽略，可从现有部署中删除。缺少服务商配置时，登录状态与首次账号初始化仍然可用，管理员可在「设置」里完成配置。
 
@@ -485,7 +496,7 @@ PRESENTON_COMMUNITY_ENABLED=false
 
 对于 `LLM=custom`，标准模式下的大纲生成以及幻灯片结构选择、幻灯片内容生成、幻灯片编辑等结构化步骤使用 prompt-based JSON，而不是 `response_format` JSON Schema，因此支持流式返回纯文本或围栏 Markdown JSON 的本地与代理端点。若首次大纲响应无法解析，Presenton 会带上格式修复指令重试一次。要排查大纲失败，可设置 `PRESENTON_OUTLINE_DEBUG=1` 记录服务商路由、请求参数、结束原因、响应长度与解析结果；再加上 `PRESENTON_OUTLINE_DEBUG_RAW=1` 可包含截断并脱敏后的提示词/响应片段（API Key、Authorization 头与 Cookie 永远不会被记录）。这些开关需手动开启，未接入 `docker-compose.yml`；需要时用 `-e` 或 `docker compose` 覆盖传入。
 
-#### Ollama
+### Ollama
 
 当 **LLM** 为 **ollama** 时使用：
 
@@ -495,7 +506,7 @@ PRESENTON_COMMUNITY_ENABLED=false
 | **OLLAMA_MODEL** | 例如 `llama3.2:3b` | Ollama 模型名。 |
 | **START_OLLAMA** | `false`（默认）、`true` | 允许容器入口脚本（`start.js`）安装 Ollama 并运行 `ollama serve`。 |
 
-#### 演示记忆（Mem0 OSS）
+### 演示记忆（Mem0 OSS）
 
 Mem0 使用本地 Qdrant + SQLite（OSS），记忆按演示文稿隔离。
 
@@ -515,7 +526,7 @@ Docker 镜像在构建时会安装默认 spaCy 模型（`en_core_web_sm`），Me
 | **MEM0_SPACY_MODEL**         | 可选的 spaCy 模型覆盖（默认 **`en_core_web_sm`**）。                                                            |
 | **MEM0_REQUIRE_SPACY_MODEL** | 保持 **true**（默认）。仅当你明确希望 Mem0 在缺少 spaCy 词形还原时仍可运行时，才设为 false。                    |
 
-#### 在无法下载向量模型的情况下运行
+### 在无法下载向量模型的情况下运行
 
 图标搜索与 Mem0 使用本地 [FastEmbed](https://github.com/qdrant/fastembed) 模型，二者都不是生成演示文稿所必需的。若模型无法加载（无网络、Hugging Face 主机被屏蔽，或缓存只下载了一半），生成仍会完成：幻灯片使用占位图标，Mem0 则自动关闭直到服务重启。每个功能在每个进程中只尝试一次。未设置 `HF_HUB_OFFLINE=1` 时，FastEmbed 会重试下载约 40 秒后放弃。
 
@@ -533,21 +544,21 @@ Docker 镜像会在构建时下载全部三个模型，并在断网状态下验�
 3. 如果 Mem0 日志出现 `NO_SUCHFILE` 或 `Could not load model`，说明缓存不完整（例如系统临时目录中的文件被清理）。删除该缓存目录重新填充，或把 `FASTEMBED_CACHE_PATH` 指向不会被系统清理的目录。
 4. 若要完全跳过 Mem0，设置 `MEM0_ENABLED=false`。生成过程不依赖它。
 
-#### 文档解析（LiteParse）
+### 文档解析（LiteParse）
 
 | 变量                  | 用途                                   |
 | ------------------------- | ----------------------------------------- |
 | **LITEPARSE_DPI**         | OCR 渲染 DPI（compose 默认 **120**）。 |
 | **LITEPARSE_NUM_WORKERS** | 工作进程数（compose 默认 **1**）。     |
 
-#### 数据库
+### 数据库
 
 | 变量 | 取值 / 默认值 | 用途 |
 | --- | --- | --- |
 | **DATABASE_URL** | 可选 SQLAlchemy URL | 配置数据库；未设置时应用使用 app data 下的 SQLite。 |
 | **MIGRATE_DATABASE_ON_STARTUP** | `true`（默认）、`false` | 启动时执行数据库迁移。仅当迁移由外部管理时才设为 `false`。 |
 
-#### 图像生成
+### 图像生成
 
 这些变量与 `docker-compose.yml` 一致。**`IMAGE_PROVIDER`** 选择后端（`pexels`、`pixabay`、`gemini_flash`、`nanobanana_pro`、`gpt-image-2`、`gpt-image-2.5-flare`、`gpt-image-2.5-sunburst`、`comfyui`、`open_webui`）。OpenAI 图像模式使用 **OPENAI_API_KEY**，Gemini 图像模式使用 **GOOGLE_API_KEY**（与 LLM 部分相同的 Key）。
 
@@ -572,19 +583,19 @@ Docker 镜像会在构建时下载全部三个模型，并在断网状态下验�
 
 并行图像生成开关对所有出图场景都生效：首次演示生成、幻灯片编辑与重新生成、直接的图像请求，以及助手的图像工具。
 
-#### 遥测
+### 遥测
 
 | 变量 | 取值 / 默认值 | 用途 |
 | --- | --- | --- |
 | **DISABLE_ANONYMOUS_TRACKING** | `true` / `false` | 设为 `true` 关闭匿名遥测。 |
 
-#### 多用户认证
+### 多用户认证
 
 Presenton 支持多个账号，每个用户拥有独立工作区。第一个账号会成为主管理员，可在 **管理 → 用户** 中创建、重置或删除其他账号。
 
 已有的单用户安装会自动升级：当前账号变为主管理员，其演示文稿、模板、任务及其他归属数据仍挂在该账号下。
 
-##### 设置主管理员
+#### 设置主管理员
 
 新安装时，打开 Presenton 并按账号设置界面操作即可。对于无人值守的 Docker 部署，可在首次启动时用环境变量创建主管理员：
 
@@ -599,7 +610,7 @@ docker run -it --name presenton \
 
 用户名至少 3 个字符，新密码至少 8 个字符。升级后，原有的 6～7 位密码仍然有效。
 
-##### 认证相关环境变量
+#### 认证相关环境变量
 
 | 变量 | 用途 |
 | --- | --- |
@@ -608,11 +619,11 @@ docker run -it --name presenton \
 | **AUTH_OVERRIDE_FROM_ENV**=[true/false] | 下次启动时用环境变量覆盖主管理员的凭据，适用于由部署系统托管凭据轮换的场景。 |
 | **RESET_AUTH**=[true/false] | 在不替换账号及其数据的前提下恢复对现有主管理员的访问。 |
 
-##### 指向内网地址的 Webhook
+#### 指向内网地址的 Webhook
 
 管理员创建的 Webhook 可以调用任意地址，包括你内网中的服务；其他用户创建的 Webhook 只能调用公网地址。把 **ALLOW_PRIVATE_WEBHOOKS**=true 设为 true 可允许所有用户调用内网地址。
 
-##### Presenton Cloud 服务商
+#### Presenton Cloud 服务商
 
 Presenton Cloud 是可选的、整个安装共用的生成服务商，它不是自托管实例的认证方式。请先创建或登录本地管理员账号，再从服务商引导流程中连接 Presenton。
 
@@ -643,7 +654,7 @@ docker run -it --name presenton \
 
 退出登录请打开 **设置 → 其他 → 退出登录**。
 
-#### API 与 MCP 认证
+### API 与 MCP 认证
 
 Presenton 在 `/mcp` 暴露一个与客户端无关的 MCP 2025-11-25 Streamable HTTP 端点。开启认证后，REST API 与 MCP 客户端使用同一把由管理员发放、绑定用户的 API Key。浏览器 JWT Cookie 不能作为 MCP 凭据。
 
@@ -688,207 +699,140 @@ Presenton 在 `/mcp` 暴露一个与客户端无关的 MCP 2025-11-25 Streamable
 
 > 说明：上面列出的 LLM 与图像变量在 `.env` 中设置后，会由 **`docker-compose.yml`** 转发。
 
-<br>
-<br>
-
-**按服务商给出的 docker run 示例**
+### 按服务商给出的 docker run 示例
 
 变量与 compose 相同；直接使用 `docker run` 时用 `-e` 代替 `.env`。
 
 - 使用 OpenAI
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="openai" -e OPENAI_API_KEY="******" -e IMAGE_PROVIDER="gpt-image-2.5-flare" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="openai" -e OPENAI_API_KEY="******" -e IMAGE_PROVIDER="gpt-image-2.5-flare" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Google
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="google" -e GOOGLE_API_KEY="******" -e IMAGE_PROVIDER="gemini_flash" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="google" -e GOOGLE_API_KEY="******" -e IMAGE_PROVIDER="gemini_flash" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Vertex AI（API Key 模式）
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="vertex" -e VERTEX_API_KEY="******" -e VERTEX_MODEL="gemini-3.8-flash" -e IMAGE_PROVIDER="gemini_flash" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="vertex" -e VERTEX_API_KEY="******" -e VERTEX_MODEL="gemini-3.8-flash" -e IMAGE_PROVIDER="gemini_flash" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Azure OpenAI
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="azure" -e AZURE_OPENAI_API_KEY="******" -e AZURE_OPENAI_MODEL="gpt-4.1" -e AZURE_OPENAI_API_VERSION="2024-10-21" -e AZURE_OPENAI_ENDPOINT="https://YOUR-RESOURCE.openai.azure.com" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="azure" -e AZURE_OPENAI_API_KEY="******" -e AZURE_OPENAI_MODEL="gpt-4.1" -e AZURE_OPENAI_API_VERSION="2024-10-21" -e AZURE_OPENAI_ENDPOINT="https://YOUR-RESOURCE.openai.azure.com" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Amazon Bedrock（按需模型 ID）——推理配置文件、IAM 与故障排查见 **[docs/amazon-bedrock.md](docs/amazon-bedrock.md)**。
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="bedrock" -e BEDROCK_REGION="us-east-1" -e BEDROCK_AWS_ACCESS_KEY_ID="******" -e BEDROCK_AWS_SECRET_ACCESS_KEY="******" -e BEDROCK_MODEL="us.anthropic.claude-haiku-4-5-20251001-v1:0" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="bedrock" -e BEDROCK_REGION="us-east-1" -e BEDROCK_AWS_ACCESS_KEY_ID="******" -e BEDROCK_AWS_SECRET_ACCESS_KEY="******" -e BEDROCK_MODEL="us.anthropic.claude-haiku-4-5-20251001-v1:0" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Amazon Bedrock（推理配置文件 ARN，例如 Claude Sonnet 4.6）
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="bedrock" -e BEDROCK_REGION="us-east-1" -e BEDROCK_AWS_ACCESS_KEY_ID="******" -e BEDROCK_AWS_SECRET_ACCESS_KEY="******" -e BEDROCK_MODEL="arn:aws:bedrock:us-east-1:YOUR_ACCOUNT_ID:inference-profile/us.anthropic.claude-sonnet-4-6" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="bedrock" -e BEDROCK_REGION="us-east-1" -e BEDROCK_AWS_ACCESS_KEY_ID="******" -e BEDROCK_AWS_SECRET_ACCESS_KEY="******" -e BEDROCK_MODEL="arn:aws:bedrock:us-east-1:YOUR_ACCOUNT_ID:inference-profile/us.anthropic.claude-sonnet-4-6" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Fireworks
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="fireworks" -e FIREWORKS_API_KEY="******" -e FIREWORKS_MODEL="accounts/fireworks/models/llama-v3p1-8b-instruct" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="fireworks" -e FIREWORKS_API_KEY="******" -e FIREWORKS_MODEL="accounts/fireworks/models/llama-v3p1-8b-instruct" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Together AI
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="together" -e TOGETHER_API_KEY="******" -e TOGETHER_MODEL="openai/gpt-oss-20b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="together" -e TOGETHER_API_KEY="******" -e TOGETHER_MODEL="openai/gpt-oss-20b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Ollama
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="ollama" -e OLLAMA_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="*******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="ollama" -e OLLAMA_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="*******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 Anthropic
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="anthropic" -e ANTHROPIC_API_KEY="******" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="anthropic" -e ANTHROPIC_API_KEY="******" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 LM Studio（本地）
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e LLM="lmstudio" -e LMSTUDIO_BASE_URL="http://host.docker.internal:1234" -e LMSTUDIO_MODEL="openai/gpt-oss-20b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e LLM="lmstudio" -e LMSTUDIO_BASE_URL="http://host.docker.internal:1234" -e LMSTUDIO_MODEL="openai/gpt-oss-20b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 OpenAI 兼容的 LLM API
-    <pre><code class="language-bash">docker run -it -p 5001:80  -e LLM="custom" -e CUSTOM_LLM_URL="http://*****" -e CUSTOM_LLM_API_KEY="*****" -e CUSTOM_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e  PEXELS_API_KEY="********" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it -p 5001:80  -e LLM="custom" -e CUSTOM_LLM_URL="http://*****" -e CUSTOM_LLM_API_KEY="*****" -e CUSTOM_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e  PEXELS_API_KEY="********" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 带 GPU 支持运行 Presenton
   要用 Ollama 模型获得 GPU 加速，需要安装并配置 NVIDIA Container Toolkit，让 Docker 容器可以访问 NVIDIA GPU。
   安装配置完成后，加上 `--gpus=all` 参数即可启用 GPU 支持：
-    <pre><code class="language-bash">docker run -it --name presenton --gpus=all -p 5001:80 -e LLM="ollama" -e OLLAMA_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="*******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
+
+  ```bash
+  docker run -it --name presenton --gpus=all -p 5001:80 -e LLM="ollama" -e OLLAMA_MODEL="llama3.2:3b" -e IMAGE_PROVIDER="pexels" -e PEXELS_API_KEY="*******" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
 - 使用 OpenAI 兼容的图像服务商
 
   这会把所有幻灯片配图请求都经由你的 OpenAI 兼容网关（LiteLLM、Azure、vLLM 等）转发，而文本 LLM 的配置保持独立：
-    <pre><code class="language-bash">docker run -it --name presenton -p 5001:80 -e IMAGE_PROVIDER="openai_compatible" -e OPENAI_COMPAT_IMAGE_BASE_URL="https://proxy.example.com/v1" -e OPENAI_COMPAT_IMAGE_API_KEY="******" -e OPENAI_COMPAT_IMAGE_MODEL="gpt-image-1" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev</code></pre>
 
-#
+  ```bash
+  docker run -it --name presenton -p 5001:80 -e IMAGE_PROVIDER="openai_compatible" -e OPENAI_COMPAT_IMAGE_BASE_URL="https://proxy.example.com/v1" -e OPENAI_COMPAT_IMAGE_API_KEY="******" -e OPENAI_COMPAT_IMAGE_MODEL="gpt-image-1" -v "./app_data:/app_data" ghcr.io/mamamii/presenton:dev
+  ```
 
-### ✨ 通过 API 生成演示文稿
+---
 
-**生成演示文稿**
+## ✨ 通过 API 生成演示文稿
 
-<p>
-<strong>端点：</strong> <code>/api/v1/ppt/presentation/generate</code><br>
-<strong>方法：</strong> <code>POST</code><br>
-<strong>Content-Type：</strong> <code>application/json</code>
-</p>
+### 生成演示文稿
 
-<p>
-<strong>认证（API Key）：</strong><br>
-除公开的认证端点外，所有 <code>/api/v1/</code> 路由都需要认证。管理员在 <strong>管理 → API Key</strong> 中创建访问密钥，并把该 <code>sk-presenton-...</code> 密钥以 <code>Authorization: Bearer YOUR_KEY</code> 的形式发送。API Key 以其所属用户的身份行事，不能调用仅限浏览器会话的管理员端点。
-</p>
+**端点：** `POST /api/v1/ppt/presentation/generate`（`Content-Type: application/json`）
 
-**请求体**
+**认证（API Key）：** 除公开的认证端点外，所有 `/api/v1/` 路由都需要认证。管理员在 **管理 → API Key** 中创建访问密钥，并把该 `sk-presenton-...` 密钥以 `Authorization: Bearer YOUR_KEY` 的形式发送。API Key 以其所属用户的身份行事，不能调用仅限浏览器会话的管理员端点。
 
-<table>
-<thead>
-<tr>
-<th>参数</th>
-<th>类型</th>
-<th>必填</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody>
+### 请求体
 
-<tr>
-<td><code>content</code></td>
-<td>string</td>
-<td>是</td>
-<td>用于生成演示文稿的主要内容。使用 <code>slides_markdown</code> 且没有额外的整体提示词时，传空字符串。</td>
-</tr>
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `content` | string | 是 | 用于生成演示文稿的主要内容。使用 `slides_markdown` 且没有额外的整体提示词时，传空字符串。 |
+| `slides_markdown` | string[] \| null | 否 | 为每一页提供一个 Markdown 字符串，而不让 Presenton 生成幻灯片大纲。数组长度决定页数。 |
+| `instructions` | string \| null | 否 | 额外的生成指令。 |
+| `tone` | string | 否 | 文本语气（默认：`"default"`）。可选值：`default`、`casual`、`professional`、`funny`、`educational`、`sales_pitch` |
+| `verbosity` | string | 否 | 内容密度（默认：`"standard"`）。可选值：`concise`、`standard`、`text-heavy` |
+| `web_search` | boolean | 否 | 开启联网搜索接地（默认：`false`）。 |
+| `n_slides` | integer | 否 | 要生成的页数。省略时自动判断。使用 `slides_markdown` 时以其数组长度为准，`n_slides` 可省略。 |
+| `language` | string | 否 | 演示文稿语言（默认：`"English"`）。 |
+| `template` | string | 否 | 模板名称（默认：`"general"`）。 |
+| `include_table_of_contents` | boolean | 否 | 是否包含目录页（默认：`false`）。 |
+| `include_title_slide` | boolean | 否 | 是否包含标题页（默认：`true`）。 |
+| `files` | string[] \| null | 否 | 生成时使用的文件；请先通过 `/api/v1/ppt/files/upload` 上传。 |
+| `export_as` | string | 否 | 导出格式（默认：`"pptx"`）。可选值：`pptx`、`pdf` |
 
-<tr>
-<td><code>slides_markdown</code></td>
-<td>string[] | null</td>
-<td>否</td>
-<td>为每一页提供一个 Markdown 字符串，而不让 Presenton 生成幻灯片大纲。数组长度决定页数。</td>
-</tr>
+### 响应
 
-<tr>
-<td><code>instructions</code></td>
-<td>string | null</td>
-<td>否</td>
-<td>额外的生成指令。</td>
-</tr>
-
-<tr>
-<td><code>tone</code></td>
-<td>string</td>
-<td>否</td>
-<td>
-文本语气（默认：<code>"default"</code>）。  
-可选值：<code>default</code>、<code>casual</code>、<code>professional</code>、
-<code>funny</code>、<code>educational</code>、<code>sales_pitch</code>
-</td>
-</tr>
-
-<tr>
-<td><code>verbosity</code></td>
-<td>string</td>
-<td>否</td>
-<td>
-内容密度（默认：<code>"standard"</code>）。  
-可选值：<code>concise</code>、<code>standard</code>、<code>text-heavy</code>
-</td>
-</tr>
-
-<tr>
-<td><code>web_search</code></td>
-<td>boolean</td>
-<td>否</td>
-<td>开启联网搜索接地（默认：<code>false</code>）。</td>
-</tr>
-
-<tr>
-<td><code>n_slides</code></td>
-<td>integer</td>
-<td>否</td>
-<td>要生成的页数。省略时自动判断。使用 <code>slides_markdown</code> 时以其数组长度为准，<code>n_slides</code> 可省略。</td>
-</tr>
-
-<tr>
-<td><code>language</code></td>
-<td>string</td>
-<td>否</td>
-<td>演示文稿语言（默认：<code>"English"</code>）。</td>
-</tr>
-
-<tr>
-<td><code>template</code></td>
-<td>string</td>
-<td>否</td>
-<td>模板名称（默认：<code>"general"</code>）。</td>
-</tr>
-
-<tr>
-<td><code>include_table_of_contents</code></td>
-<td>boolean</td>
-<td>否</td>
-<td>是否包含目录页（默认：<code>false</code>）。</td>
-</tr>
-
-<tr>
-<td><code>include_title_slide</code></td>
-<td>boolean</td>
-<td>否</td>
-<td>是否包含标题页（默认：<code>true</code>）。</td>
-</tr>
-
-<tr>
-<td><code>files</code></td>
-<td>string[] | null</td>
-<td>否</td>
-<td>
-生成时使用的文件。  
-请先通过 <code>/api/v1/ppt/files/upload</code> 上传。
-</td>
-</tr>
-
-<tr>
-<td><code>export_as</code></td>
-<td>string</td>
-<td>否</td>
-<td>
-导出格式（默认：<code>"pptx"</code>）。  
-可选值：<code>pptx</code>、<code>pdf</code>
-</td>
-</tr>
-
-</tbody>
-</table>
-
-**响应**
-
-<pre><code class="language-json">{
+```json
+{
   "presentation_id": "string",
   "path": "string",
   "edit_path": "string"
-}</code></pre>
+}
+```
 
-**示例（curl + API Key）**
+### 示例（curl + API Key）
 
-<pre><code class="language-bash">curl \
+```bash
+curl \
   -X POST http://localhost:5001/api/v1/ppt/presentation/generate \
   -H "Authorization: Bearer sk-presenton-YOUR_KEY" \
   -H "Content-Type: application/json" \
@@ -898,13 +842,15 @@ Presenton 在 `/mcp` 暴露一个与客户端无关的 MCP 2025-11-25 Streamable
     "language": "English",
     "template": "general",
     "export_as": "pptx"
-  }'</code></pre>
+  }'
+```
 
-**示例：用 `slides_markdown` 提供每一页的内容**
+### 示例：用 `slides_markdown` 提供每一页的内容
 
 数组中的每一项对应一页。用普通的 Markdown 标题、列表、强调与表格来描述面向听众的内容。API schema 目前仍要求提供 `content` 字段，因此当你不需要额外的整体提示词时，请传空字符串。
 
-<pre><code class="language-bash">curl \
+```bash
+curl \
   -X POST http://localhost:5001/api/v1/ppt/presentation/generate \
   -H "Authorization: Bearer sk-presenton-YOUR_KEY" \
   -H "Content-Type: application/json" \
@@ -918,13 +864,15 @@ Presenton 在 `/mcp` 暴露一个与客户端无关的 MCP 2025-11-25 Streamable
     "template": "general",
     "language": "English",
     "export_as": "pdf"
-  }'</code></pre>
+  }'
+```
 
-**示例：为图表或表格版式提供数值数据**
+### 示例：为图表或表格版式提供数值数据
 
 带数值列的 Markdown 表格有助于 Presenton 选择兼容的图表或表格版式。你可以用 `instructions` 给出演示层面的视觉指示，而不会把这些指示写进幻灯片可见文字中。
 
-<pre><code class="language-bash">curl \
+```bash
+curl \
   -X POST http://localhost:5001/api/v1/ppt/presentation/generate \
   -H "Authorization: Bearer sk-presenton-YOUR_KEY" \
   -H "Content-Type: application/json" \
@@ -937,62 +885,39 @@ Presenton 在 `/mcp` 暴露一个与客户端无关的 MCP 2025-11-25 Streamable
     "instructions": "Use a bar chart for slide 1 and an emphasis layout for slide 2.",
     "template": "general",
     "export_as": "pptx"
-  }'</code></pre>
+  }'
+```
 
-<blockquote>
-<strong><code>slides_markdown</code> 的工作方式：</strong>
-它会跳过 AI 大纲生成，但并不是确定性的 Markdown 到幻灯片渲染器。
-Presenton 仍会用已配置的文本 LLM 选择合适的版式，并把每一项 Markdown 映射到模板的结构化字段中，因此文字可能被改写以适配版式。
-数组最多提供 50 项。每项默认限制 100 个词，超出部分会被截断。自托管部署可用
-<code>MAX_OUTLINE_WORDS</code> 调整每页字数上限。
-</blockquote>
+> **`slides_markdown` 的工作方式：**
+> 它会跳过 AI 大纲生成，但并不是确定性的 Markdown 到幻灯片渲染器。
+> Presenton 仍会用已配置的文本 LLM 选择合适的版式，并把每一项 Markdown 映射到模板的结构化字段中，因此文字可能被改写以适配版式。
+> 数组最多提供 50 项。每项默认限制 100 个词，超出部分会被截断。自托管部署可用
+> `MAX_OUTLINE_WORDS` 调整每页字数上限。
 
-**响应示例**
+### 响应示例
 
-<pre><code class="language-json">{
+```json
+{
   "presentation_id": "d3000f96-096c-4768-b67b-e99aed029b57",
   "path": "/app_data/d3000f96-096c-4768-b67b-e99aed029b57/Introduction_to_Machine_Learning.pptx",
   "edit_path": "/presentation?id=d3000f96-096c-4768-b67b-e99aed029b57"
-}</code></pre>
+}
+```
 
-<blockquote>
-<strong>注意：</strong>  
-请在 <code>path</code> 与 <code>edit_path</code> 前面拼上你服务器的根 URL，才能得到可用的链接。
-</blockquote>
+> **注意：**
+> 请在 `path` 与 `edit_path` 前面拼上你服务器的根 URL，才能得到可用的链接。
 
-**文档与教程**
+### 文档与教程
 
-<ul>
-  <li>
-    <a href="https://docs.presenton.ai/v3/get-started/quickstart">
-      部署 Presenton
-    </a>
-  </li>
-  <li>
-    <a href="https://docs.presenton.ai/v3/get-started/api-introduction">
-      完整 API 文档
-    </a>
-  </li>
-  <li>
-    <a href="https://docs.presenton.ai/v3/guide/using-presenton-api">
-      5 分钟通过 API 生成演示文稿
-    </a>
-  </li>
-  <li>
-    <a href="https://docs.presenton.ai/tutorial/generate-presentation-from-csv">
-      用 AI 从 CSV 创建演示文稿
-    </a>
-  </li>
-  <li>
-    <a href="https://docs.presenton.ai/tutorial/create-data-reports-using-ai">
-      用 AI 创建数据报告
-    </a>
-  </li>
-</ul>
+- [部署 Presenton](https://docs.presenton.ai/v3/get-started/quickstart)
+- [完整 API 文档](https://docs.presenton.ai/v3/get-started/api-introduction)
+- [5 分钟通过 API 生成演示文稿](https://docs.presenton.ai/v3/guide/using-presenton-api)
+- [用 AI 从 CSV 创建演示文稿](https://docs.presenton.ai/tutorial/generate-presentation-from-csv)
+- [用 AI 创建数据报告](https://docs.presenton.ai/tutorial/create-data-reports-using-ai)
 
-#
+---
 
-### 🚀 路线图
+## 🚀 路线图
 
 公开路线图见 GitHub Projects：<https://github.com/orgs/presenton/projects/2>
 

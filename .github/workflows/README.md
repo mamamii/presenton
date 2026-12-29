@@ -13,7 +13,8 @@ image to the repository owner's GHCR namespace (`ghcr.io/<owner>/presenton`).
 
 Builds the Windows (`nsis` `.exe`) and Linux (Ubuntu 22.04, `.deb` +
 `.AppImage`) desktop installers with `npm run build:all` and publishes them to a
-GitHub Release. macOS (`.dmg`) is temporarily disabled.
+GitHub Release. Only Windows and Linux installers are built; macOS is not
+packaged.
 
 - Push to `main`: resolves the release tag, builds both installers and publishes
   them to that tag. The tag is the next patch of the newest `vX.Y.Z` tag (for
