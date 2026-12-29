@@ -58,8 +58,10 @@
 
 **桌面安装包**（`.github/workflows/electron-release.yml`）
 
-- 发布 Release 时自动在 Windows / Ubuntu 22.04 / macOS 上执行 `npm run build:all`，并把 `.exe` / `.deb` / `.AppImage` / `.dmg` 上传到该 Release。
-- 也可在 Actions 中手动 **Run workflow**，只构建并下载 workflow artifact，不发布。
+- 推送 `main` 即自动发布：工作流取当前最新 `vX.Y.Z` tag 的下一个补丁号（例如 `v1.0.14` → `v1.0.15`），在 Windows 与 Ubuntu 22.04 上执行 `npm run build:all`，然后创建该 tag 的 Release 并上传 `.exe` / `.deb` / `.AppImage`（macOS 暂未启用）。
+- 手动推送 `v*` tag 时按该 tag 构建并发布；Actions 中 **Run workflow** 可填已有 tag 重跑，留空同样自动递增补丁号。
+- 若同一提交已有指向它的 `vX.Y.Z` tag，则复用该 tag 重新上传附件，重跑不会多占一个 tag 号。
+- 自动发布的 Release 由 `GITHUB_TOKEN` 创建，不会触发 `Docker Release`；需要 `ghcr.io/mamamii/presenton:dev` 时在 Actions 手动运行 **Docker Release**。
 - 产物未做代码签名：Windows SmartScreen 会提示「未知发布者」，选择「更多信息 → 仍要运行」；macOS 首次打开需在「系统设置 → 隐私与安全性」中允许。
 - 本地构建：`cd electron && npm run setup:env && npm run build:all`，产物位于 `electron/dist/`。
 

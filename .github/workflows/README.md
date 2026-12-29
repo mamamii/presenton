@@ -11,12 +11,32 @@ image to the repository owner's GHCR namespace (`ghcr.io/<owner>/presenton`).
 
 ## Electron Release (`electron-release.yml`)
 
-Builds the desktop installers on Windows (`nsis` `.exe`), Ubuntu 22.04
-(`.deb`, `.AppImage`) and macOS (`.dmg`) with `npm run build:all`, then uploads
-them as workflow artifacts.
+Builds the Windows (`nsis` `.exe`) and Linux (Ubuntu 22.04, `.deb` +
+`.AppImage`) desktop installers with `npm run build:all` and publishes them to a
+GitHub Release. macOS (`.dmg`) is temporarily disabled.
 
-- Release published: the installers are also attached to that GitHub Release.
-- Manual run (`workflow_dispatch`): builds and uploads artifacts only.
+- Push to `main`: resolves the release tag, builds both installers and publishes
+  them to that tag. The tag is the next patch of the newest `vX.Y.Z` tag (for
+  example `v1.0.14` → `v1.0.15`) and is created on the pushed commit together
+  with the release. A tag already pointing at `HEAD` is reused, so re-running
+  the same workflow republishes the same release instead of consuming a new tag
+  number.
+- Push a tag (`v*`): builds and publishes that exact tag.
+- Manual run (`workflow_dispatch`): the `tag` input selects an existing tag to
+  rebuild; leaving it empty auto-bumps the next `vX.Y.Z` patch tag.
+
+Every run is serialized through the `electron-release` concurrency group, so two
+pushes landing close together cannot compute the same tag.
+
+Notes:
+
+- The published release is created with `GITHUB_TOKEN`, so GitHub does not start
+  `docker-release.yml` from its `release` event; build the moving `dev` image
+  with a manual **Docker Release** run.
+- If a run sits at `action_required` with no jobs, GitHub is waiting for a
+  maintainer approval (Actions → the run → **Approve and run**). This has been
+  observed for pushes created through automation such as the Copilot coding
+  agent; a push from a local checkout runs immediately.
 
 ## CodeQL (`codeql.yml`)
 
